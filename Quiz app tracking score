@@ -1,0 +1,166 @@
+import os
+import time
+import tkinter as tk
+from PIL import Image, ImageDraw, ImageFont, ImageTk
+
+# ----------------- Stamp Generator -----------------
+def create_stamp(text, color, symbol_type, filename):
+    width, height = 700, 300
+    img = Image.new('RGBA', (width, height), (255, 255, 255, 0))
+    draw = ImageDraw.Draw(img)
+
+    try:
+        font_size = 130
+        font_path = 'arialbd.ttf'   # Change path if not found
+        font = ImageFont.truetype(font_path, font_size)
+    except IOError:
+        font = ImageFont.load_default()
+
+    # Rectangle border
+    rect_coords = [(50, 50), (width - 50, height - 50)]
+    draw.rounded_rectangle(rect_coords, 20, outline=color, width=15)
+
+    # Symbol (checkmark or cross)
+    symbol_coords = (rect_coords[0][0] + 50, rect_coords[0][1] + 50)
+    if symbol_type == 'checkmark':
+        draw.line(
+            [symbol_coords[0] + 20, symbol_coords[1] + 40,
+             symbol_coords[0] + 60, symbol_coords[1] + 100,
+             symbol_coords[0] + 150, symbol_coords[1] - 40],
+            fill=color, width=15
+        )
+    elif symbol_type == 'cross':
+        draw.line(
+            [symbol_coords[0] + 20, symbol_coords[1] + 20,
+             symbol_coords[0] + 150, symbol_coords[1] + 150],
+            fill=color, width=15
+        )
+        draw.line(
+            [symbol_coords[0] + 150, symbol_coords[1] + 20,
+             symbol_coords[0] + 20, symbol_coords[1] + 150],
+            fill=color, width=15
+        )
+
+    # Centered text
+    text_bbox = draw.textbbox((0, 0), text, font=font)
+    text_width = text_bbox[2] - text_bbox[0]
+    text_height = text_bbox[3] - text_bbox[1]
+    text_x = (width - text_width) / 2
+    text_y = (height - text_height) / 2
+    draw.text((text_x, text_y - 20), text, fill=color, font=font)
+
+    rotated_img = img.rotate(-10, expand=True, resample=Image.BICUBIC)
+    rotated_img.save(filename)
+
+# Generate stamps if not exist
+if not os.path.exists("passed_stamp.png"):
+    create_stamp('PASSED', 'green', 'checkmark', 'passed_stamp.png')
+if not os.path.exists("failed_stamp.png"):
+    create_stamp('FAILED', 'red', 'cross', 'failed_stamp.png')
+
+# ----------------- Quiz Data -----------------
+class Books:
+    def __init__(self):
+        self.quiz = {
+            "English": [
+                {"q": "Which is a vowel?", "options": ["B", "A", "C", "D"], "ans": "A"},
+                {"q": "Synonym of 'Happy'?", "options": ["Sad", "Angry", "Joyful", "Tired"], "ans": "Joyful"},
+                {"q": "Antonym of 'Fast'?", "options": ["Quick", "Slow", "Speedy", "Rapid"], "ans": "Slow"}
+            ],
+            "Math": [
+                {"q": "5 + 7 = ?", "options": ["10", "11", "12", "13"], "ans": "12"},
+                {"q": "Square root of 81?", "options": ["7", "8", "9", "10"], "ans": "9"},
+                {"q": "15 / 3 = ?", "options": ["3", "4", "5", "6"], "ans": "5"}
+            ],
+            "Physics": [
+                {"q": "Speed = ?", "options": ["Distance/Time", "Mass*Acc", "Force*Area", "Work*Power"], "ans": "Distance/Time"},
+                {"q": "Unit of Force?", "options": ["Watt", "Newton", "Joule", "Pascal"], "ans": "Newton"},
+                {"q": "Acceleration due to gravity?", "options": ["8.9", "9.8", "10.8", "12"], "ans": "9.8"}
+            ],
+            "Computer": [
+                {"q": "CPU stands for?", "options": ["Central Process Unit", "Central Processing Unit", "Control Program Unit", "Computer Power Unit"], "ans": "Central Processing Unit"},
+                {"q": "Binary system base?", "options": ["2", "8", "10", "16"], "ans": "2"},
+                {"q": "HTML used for?", "options": ["Styling", "Structuring web pages", "Database", "Security"], "ans": "Structuring web pages"}
+            ]
+        }
+
+# ----------------- Quiz App -----------------
+class QuizApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Quiz App")
+        self.root.geometry("600x700")
+        self.books = Books()
+        self.questions = []
+        for subject in self.books.quiz.values():
+            self.questions.extend(subject)
+        self.index = 0
+        self.score = 0
+        self.start_time = time.time()
+        self.time_limit = 12 * 60  # 12 minutes
+
+        self.timer_label = tk.Label(root, text="Time Left: 12:00", font=("Arial", 16), fg="red")
+        self.timer_label.pack(pady=10)
+
+        self.question_label = tk.Label(root, text="", wraplength=500, font=("Arial", 14), justify="center")
+        self.question_label.pack(pady=20)
+
+        self.buttons = []
+        for i in range(4):
+            btn = tk.Button(root, text="", font=("Arial", 14), width=30, height=2,
+                            bg="red", fg="black",
+                            command=lambda i=i: self.check_answer(i))
+            btn.pack(pady=5)
+            self.buttons.append(btn)
+
+        self.show_question()
+        self.update_timer()
+
+    def show_question(self):
+        if self.index < len(self.questions):
+            q = self.questions[self.index]
+            self.question_label.config(text=f"Q{self.index+1}: {q['q']}")
+            for i in range(4):
+                self.buttons[i].config(text=f"{chr(65+i)}. {q['options'][i]}")
+        else:
+            self.finish_quiz()
+
+    def check_answer(self, i):
+        q = self.questions[self.index]
+        if q['options'][i] == q['ans']:
+            self.score += 1
+        self.index += 1
+        self.show_question()
+
+    def update_timer(self):
+        elapsed = time.time() - self.start_time
+        remaining = self.time_limit - elapsed
+        if remaining > 0:
+            mins, secs = divmod(int(remaining), 60)
+            self.timer_label.config(text=f"Time Left: {mins:02}:{secs:02}")
+            self.root.after(1000, self.update_timer)
+        else:
+            self.finish_quiz()
+
+    def finish_quiz(self):
+        for widget in self.root.winfo_children():
+            widget.destroy()
+
+        result_text = f"Score: {self.score}/{len(self.questions)}"
+        result_label = tk.Label(self.root, text=result_text, font=("Arial", 20))
+        result_label.pack(pady=20)
+
+        if self.score >= 9:
+            img = Image.open("passed_stamp.png")
+        else:
+            img = Image.open("failed_stamp.png")
+
+        img = img.resize((400, 200))
+        self.stamp_img = ImageTk.PhotoImage(img)
+        lbl = tk.Label(self.root, image=self.stamp_img)
+        lbl.pack(pady=20)
+
+# ----------------- Run App -----------------
+root = tk.Tk()
+app = QuizApp(root)
+root.mainloop()
